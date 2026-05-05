@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT ENV-MONITOR — Dashboard Giám Sát Môi Trường Thời Gian Thực</title>
+  <meta name="description" content="Dashboard giám sát môi trường thời gian thực đa thông số IoT. Theo dõi hơn 20 chỉ số thời tiết, chất lượng không khí, bức xạ mặt trời và đất tại bất kỳ tọa độ nào trên thế giới." />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="app-container">
+
+    <!-- ═══════════ HEADER ═══════════ -->
+    <header class="header" id="header">
+      <div class="header-brand">
+        <div class="logo-icon">
+          <i class="fa-solid fa-earth-asia"></i>
+        </div>
+        <div>
+          <h1>IoT ENV-MONITOR</h1>
+          <div class="subtitle">Real-time Environmental Dashboard</div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <label for="input-lat">Lat</label>
+        <input type="number" id="input-lat" class="coord-input" step="0.0001" placeholder="Vĩ độ" />
+        <label for="input-lon">Lon</label>
+        <input type="number" id="input-lon" class="coord-input" step="0.0001" placeholder="Kinh độ" />
+        <button id="btn-fetch" class="btn-fetch">
+          <i class="fa-solid fa-rotate"></i> Cập nhật
+        </button>
+
+        <div class="status-group">
+          <span class="status-dot" id="status-dot"></span>
+          <span class="status-text" id="status-text">Đang khởi tạo...</span>
+        </div>
+        <span class="countdown-text" id="countdown-text">Cập nhật sau: 60s</span>
+      </div>
+    </header>
+
+    <!-- ═══════════ HIGHLIGHT CARDS ═══════════ -->
+    <section class="highlight-grid" id="highlight-grid">
+
+      <!-- Temp -->
+      <div class="highlight-card card-temp" id="card-temp">
+        <div class="card-glow"></div>
+        <div class="card-icon"><i class="fa-solid fa-temperature-half"></i></div>
+        <div class="card-label">Nhiệt độ</div>
+        <div class="card-value"><span id="val-temp">--</span><span class="card-unit">°C</span></div>
+        <div class="card-sub" id="sub-temp">Cảm nhận: --°C</div>
+      </div>
+
+      <!-- Humidity -->
+      <div class="highlight-card card-humidity">
+        <div class="card-glow"></div>
+        <div class="card-icon"><i class="fa-solid fa-droplet"></i></div>
+        <div class="card-label">Độ ẩm</div>
+        <div class="card-value"><span id="val-humidity">--</span><span class="card-unit">%</span></div>
+        <div class="card-sub" id="sub-humidity">Điểm sương: --°C</div>
+      </div>
+
+      <!-- UV Index -->
+      <div class="highlight-card card-uv" id="card-uv">
+        <div class="card-glow"></div>
+        <div class="card-icon"><i class="fa-solid fa-sun"></i></div>
+        <div class="card-label">Chỉ số UV</div>
+        <div class="card-value"><span id="val-uv">--</span></div>
+        <div class="card-sub" id="sub-uv">N/A</div>
+      </div>
+
+      <!-- AQI -->
+      <div class="highlight-card card-aqi" id="card-aqi">
+        <div class="card-glow"></div>
+        <div class="card-icon"><i class="fa-solid fa-wind"></i></div>
+        <div class="card-label">Chất lượng KK (AQI)</div>
+        <div class="card-value"><span id="val-aqi">--</span></div>
+        <div class="card-sub" id="sub-aqi">N/A</div>
+      </div>
+
+    </section>
+
+    <!-- ═══════════ CHARTS ═══════════ -->
+    <section class="charts-grid" id="charts-grid">
+      <div class="chart-card">
+        <h3><i class="fa-solid fa-chart-line"></i> Nhiệt độ & Độ ẩm theo thời gian</h3>
+        <div class="chart-wrapper">
+          <canvas id="chart-temp-humidity"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3><i class="fa-solid fa-chart-column"></i> UV Index & Bức xạ mặt trời</h3>
+        <div class="chart-wrapper">
+          <canvas id="chart-uv-radiation"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ DETAIL PARAMETERS ═══════════ -->
+
+    <!-- — Weather Description — -->
+    <h2 class="section-title"><i class="fa-solid fa-cloud-sun"></i> Thời tiết hiện tại</h2>
+    <div class="params-grid" style="margin-bottom: 28px;">
+      <div class="param-card" style="grid-column: span 2;">
+        <span class="param-label">Trạng thái thời tiết</span>
+        <span class="param-value" id="val-weather-code" style="font-size:1.1rem;">--</span>
+      </div>
+    </div>
+
+    <!-- — Group 1: Climate Basics — -->
+    <h2 class="section-title"><i class="fa-solid fa-thermometer-half"></i> Khí hậu cơ bản</h2>
+    <div class="params-grid">
+      <div class="param-card">
+        <span class="param-icon">🌡️</span>
+        <span class="param-label">Nhiệt độ cảm nhận</span>
+        <span class="param-value" id="val-feels-like">-- °C</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">💧</span>
+        <span class="param-label">Điểm sương</span>
+        <span class="param-value" id="val-dew-point">-- °C</span>
+      </div>
+    </div>
+
+    <!-- — Group 2: Light & Radiation — -->
+    <h2 class="section-title"><i class="fa-solid fa-sun"></i> Ánh sáng & Bức xạ</h2>
+    <div class="params-grid">
+      <div class="param-card">
+        <span class="param-icon">☀️</span>
+        <span class="param-label">Bức xạ sóng ngắn</span>
+        <span class="param-value" id="val-radiation">-- W/m²</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🔆</span>
+        <span class="param-label">Bức xạ trực tiếp</span>
+        <span class="param-value" id="val-sunshine">-- W/m²</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🌅</span>
+        <span class="param-label">Mặt trời mọc</span>
+        <span class="param-value" id="val-sunrise">--</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🌇</span>
+        <span class="param-label">Mặt trời lặn</span>
+        <span class="param-value" id="val-sunset">--</span>
+      </div>
+    </div>
+
+    <!-- — Group 3: Atmosphere & Wind — -->
+    <h2 class="section-title"><i class="fa-solid fa-wind"></i> Khí quyển & Gió</h2>
+    <div class="params-grid">
+      <div class="param-card">
+        <span class="param-icon">🔵</span>
+        <span class="param-label">Áp suất khí quyển</span>
+        <span class="param-value" id="val-pressure">-- hPa</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">💨</span>
+        <span class="param-label">Tốc độ gió</span>
+        <span class="param-value" id="val-wind-speed">-- km/h</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🧭</span>
+        <span class="param-label">Hướng gió</span>
+        <span class="param-value" id="val-wind-dir">--</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🌪️</span>
+        <span class="param-label">Gió giật</span>
+        <span class="param-value" id="val-wind-gusts">-- km/h</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">👁️</span>
+        <span class="param-label">Tầm nhìn xa</span>
+        <span class="param-value" id="val-visibility">-- km</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">☁️</span>
+        <span class="param-label">Mây che phủ</span>
+        <span class="param-value" id="val-cloud">-- %</span>
+      </div>
+    </div>
+
+    <!-- — Group 4: Air Quality & Soil — -->
+    <h2 class="section-title"><i class="fa-solid fa-leaf"></i> Chất lượng KK & Mặt đất</h2>
+    <div class="params-grid">
+      <div class="param-card">
+        <span class="param-icon">🫁</span>
+        <span class="param-label">Bụi mịn PM2.5</span>
+        <span class="param-value" id="val-pm25">-- µg/m³</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🌫️</span>
+        <span class="param-label">Bụi PM10</span>
+        <span class="param-value" id="val-pm10">-- µg/m³</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🌧️</span>
+        <span class="param-label">Lượng mưa</span>
+        <span class="param-value" id="val-rain">-- mm</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🌱</span>
+        <span class="param-label">Nhiệt độ đất (0cm)</span>
+        <span class="param-value" id="val-soil-temp-0">-- °C</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">💦</span>
+        <span class="param-label">Độ ẩm đất (0-1cm)</span>
+        <span class="param-value" id="val-soil-moist-0">-- %</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🌿</span>
+        <span class="param-label">Nhiệt độ đất (6cm)</span>
+        <span class="param-value" id="val-soil-temp-1">-- °C</span>
+      </div>
+      <div class="param-card">
+        <span class="param-icon">🧊</span>
+        <span class="param-label">Độ ẩm đất (1-3cm)</span>
+        <span class="param-value" id="val-soil-moist-1">-- %</span>
+      </div>
+    </div>
+
+    <!-- ═══════════ FOOTER ═══════════ -->
+    <footer class="footer">
+      <p>IoT ENV-MONITOR Dashboard &copy; 2026 — Powered by <a href="https://open-meteo.com/" target="_blank">Open-Meteo API</a> &amp; <a href="https://www.chartjs.org/" target="_blank">Chart.js</a></p>
+      <p>Đại học Đông Á — Phân hiệu Đắk Lắk</p>
+    </footer>
+
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast"></div>
+
+  <!-- App Script -->
+  <script src="app.js"></script>
+
+</body>
+</html>
